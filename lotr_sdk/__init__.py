@@ -13,7 +13,7 @@ from lotr_sdk.exceptions import (
     ValidationError,
 )
 from lotr_sdk.http import RetryConfig
-from lotr_sdk.models import FilterOperator, FilterOptions, ListResponse, Movie, Quote
+from lotr_sdk.models import Book, FilterOperator, FilterOptions, ListResponse, Movie, Quote
 
 __all__ = [
     "LotRClient",
@@ -31,6 +31,7 @@ __all__ = [
     "APIError",
     "ValidationError",
     # models
+    "Book",
     "FilterOptions",
     "FilterOperator",
     "ListResponse",

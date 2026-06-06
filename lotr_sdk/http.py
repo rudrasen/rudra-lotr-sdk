@@ -62,19 +62,21 @@ class RetryConfig:
     - 401 / 404: never retried regardless of ``retry_on`` — retrying the same
       credential or ID produces the same error on every attempt.
 
-    Args:
-        max_attempts:   Total attempts including the first (not extra retries).
-                        ``3`` means one initial call plus up to two retries.
-        backoff_factor: Base multiplier for the exponential sleep on 5xx/fallback.
-                        Attempt 1 failure → base ``backoff_factor * 1`` s (before jitter).
-                        Attempt 2 failure → base ``backoff_factor * 2`` s (before jitter).
-        retry_on:       HTTP status codes that trigger a retry. 401 and 404
-                        are ignored even if listed here.
-        max_wait:       Hard ceiling on any single sleep in seconds. Prevents
-                        runaway blocking when a server returns a large
-                        ``Retry-After`` value or backoff grows beyond a useful
-                        threshold. Default 60 s. Set to ``float("inf")`` to
-                        honour ``Retry-After`` without a cap.
+    :param max_attempts: Total attempts including the first (not extra retries).
+        ``3`` means one initial call plus up to two retries.
+    :type max_attempts: int
+    :param backoff_factor: Base multiplier for the exponential sleep on 5xx/fallback.
+        Attempt 1 failure → base ``backoff_factor * 1`` s (before jitter).
+        Attempt 2 failure → base ``backoff_factor * 2`` s (before jitter).
+    :type backoff_factor: float
+    :param retry_on: HTTP status codes that trigger a retry. 401 and 404
+        are ignored even if listed here.
+    :type retry_on: list[int]
+    :param max_wait: Hard ceiling on any single sleep in seconds. Prevents
+        runaway blocking when a server returns a large ``Retry-After`` value
+        or backoff grows beyond a useful threshold. Default 60 s. Set to
+        ``float("inf")`` to honour ``Retry-After`` without a cap.
+    :type max_wait: float
     """
 
     max_attempts: int = 3
@@ -112,16 +114,21 @@ class HTTPClient:
     - ``_lock`` (the global RLock on InMemoryCache) is never held during
       network I/O so it cannot block unrelated cache operations.
 
-    Args:
-        api_key:      Bearer token injected into every request.
-        base_url:     API root, e.g. ``"https://the-one-api.dev/v2"``.
-        timeout:      Per-request socket timeout in seconds (connection + read).
-        cache:        Optional cache implementing ``CacheProtocol``. When
-                      ``None``, caching is disabled.
-        cache_config: TTL / jitter / per-resource TTL settings. Required to
-                      derive the TTL passed to ``cache.set()``.
-        retry_config: Retry policy. When ``None``, a single attempt is made and
-                      any error is raised immediately.
+    :param api_key: Bearer token injected into every request.
+    :type api_key: str
+    :param base_url: API root, e.g. ``"https://the-one-api.dev/v2"``.
+    :type base_url: str
+    :param timeout: Per-request socket timeout in seconds (connection + read).
+    :type timeout: int | float | tuple[float, float]
+    :param cache: Optional cache implementing ``CacheProtocol``. When
+        ``None``, caching is disabled.
+    :type cache: CacheProtocol | None
+    :param cache_config: TTL / jitter / per-resource TTL settings. Required to
+        derive the TTL passed to ``cache.set()``.
+    :type cache_config: CacheConfig | None
+    :param retry_config: Retry policy. When ``None``, a single attempt is made
+        and any error is raised immediately.
+    :type retry_config: RetryConfig | None
     """
 
     def __init__(
@@ -412,10 +419,15 @@ def parse_response(model_cls: type[_T], data: dict[str, Any]) -> _T:
     and re-raised as ``lotr_sdk.ValidationError``. Resources must call this
     instead of ``model_cls.model_validate()`` directly.
 
-    Raises:
-        lotr_sdk.ValidationError: response shape did not match the model.
-            ``exc.__cause__`` holds the original ``pydantic.ValidationError``
-            for field-level diagnostics.
+    :param model_cls: Pydantic model class to validate against.
+    :type model_cls: type[T]
+    :param data: Raw dictionary from the API JSON response.
+    :type data: dict[str, Any]
+    :returns: Validated, frozen model instance.
+    :rtype: T
+    :raises lotr_sdk.ValidationError: Response shape did not match the model.
+        ``exc.__cause__`` holds the original ``pydantic.ValidationError``
+        for field-level diagnostics.
     """
     try:
         return model_cls.model_validate(data)  # type: ignore[attr-defined]

@@ -35,18 +35,32 @@ class MoviesResource:
     def list(self, filters: FilterOptions | None = None) -> ListResponse[Movie]:
         """Return all movies, with optional pagination / filtering.
 
-        Args:
-            filters: Optional FilterOptions controlling pagination, sort, and
-                     field filters. Pass ``None`` (default) for no constraints.
+        :param filters: Pagination and field filter settings.
+            Pass ``None`` (default) for no constraints.
+        :type filters: FilterOptions | None
+        :returns: Paginated envelope containing ``Movie`` objects alongside
+            ``total``, ``page``, ``pages``, ``limit``, and ``offset`` metadata.
+        :rtype: ListResponse[Movie]
+        :raises AuthError: API key is missing or invalid.
+        :raises RateLimitError: Too many requests; check ``retry_after``.
+        :raises APIError: Network failure, server error, or malformed JSON.
+        :raises ValidationError: Response shape did not match the ``Movie`` schema.
 
-        Returns:
-            ListResponse[Movie] — paginated envelope with docs, total, pages, etc.
+        :Example:
 
-        Raises:
-            AuthError:        API key is missing or invalid.
-            RateLimitError:   Too many requests; check retry_after.
-            APIError:         Network failure, server error, or malformed JSON.
-            ValidationError:  Response shape did not match Movie schema.
+        .. code-block:: python
+
+            from lotr_sdk import LotRClient, FilterOptions
+
+            client = LotRClient()
+
+            # All movies
+            movies = client.movies.list()
+            for movie in movies.docs:
+                print(movie.name, movie.rotten_tomatoes_score)
+
+            # First 5 movies only
+            movies = client.movies.list(filters=FilterOptions(limit=5))
         """
         params: dict[str, Any] | None = (
             filters.to_query_params() or None if filters is not None else None
@@ -57,19 +71,26 @@ class MoviesResource:
     def get(self, movie_id: str) -> Movie:
         """Fetch a single movie by its API ID.
 
-        Args:
-            movie_id: The One API document ID, e.g. ``"5cd95395de30eff6ebccde5b"``.
+        :param movie_id: The One API document ID,
+            e.g. ``"5cd95395de30eff6ebccde5b"``.
+        :type movie_id: str
+        :returns: Frozen Pydantic model for the matched document.
+        :rtype: Movie
+        :raises NotFoundError: ``movie_id`` does not exist in the API.
+        :raises AuthError: API key is missing or invalid.
+        :raises RateLimitError: Too many requests; check ``retry_after``.
+        :raises APIError: Network failure, server error, or malformed JSON.
+        :raises ValidationError: Response shape did not match the ``Movie`` schema.
 
-        Returns:
-            Movie — frozen Pydantic model for the matched document.
+        :Example:
 
-        Raises:
-            NotFoundError:    movie_id does not exist in the API.
-            AuthError:        API key is missing or invalid.
-            RateLimitError:   Too many requests; check retry_after.
-            APIError:         Network failure, server error, or malformed JSON.
-            ValidationError:  Response shape did not match Movie schema.
+        .. code-block:: python
 
+            from lotr_sdk import LotRClient
+
+            client = LotRClient()
+            movie = client.movies.get("5cd95395de30eff6ebccde5b")
+            print(movie.name, movie.runtime_in_minutes)
         """
         endpoint = _ENDPOINT_GET.format(id=movie_id)
         data = self._http._request("GET", endpoint)
@@ -106,20 +127,31 @@ class MoviesResource:
         | The Return of the King                  | 5cd95395de30eff6ebccde5d     |
         +-----------------------------------------+------------------------------+
 
-        Args:
-            movie_id: The One API document ID of the movie.
-            filters:  Optional FilterOptions for pagination / sort / field filter.
+        :param movie_id: The One API document ID of the movie.
+        :type movie_id: str
+        :param filters: Pagination and field filter settings. Applied to the
+            quote list, not the movie lookup.
+        :type filters: FilterOptions | None
+        :returns: Paginated quote envelope. ``docs`` will be empty for
+            non-trilogy movie IDs.
+        :rtype: ListResponse[Quote]
+        :raises NotFoundError: ``movie_id`` does not exist.
+        :raises AuthError: API key is missing or invalid.
+        :raises RateLimitError: Too many requests; check ``retry_after``.
+        :raises APIError: Network failure, server error, or malformed JSON.
+        :raises ValidationError: Response shape did not match the ``Quote`` schema.
 
-        Returns:
-            ListResponse[Quote] — paginated quote envelope. ``docs`` will be
-            empty for non-trilogy movies.
+        :Example:
 
-        Raises:
-            NotFoundError:    movie_id does not exist.
-            AuthError:        API key is missing or invalid.
-            RateLimitError:   Too many requests; check retry_after.
-            APIError:         Network failure, server error, or malformed JSON.
-            ValidationError:  Response shape did not match Quote schema.
+        .. code-block:: python
+
+            from lotr_sdk import LotRClient
+
+            client = LotRClient()
+            # The Fellowship of the Ring
+            quotes = client.movies.quotes("5cd95395de30eff6ebccde5c")
+            for quote in quotes.docs:
+                print(quote.dialog)
         """
         endpoint = _ENDPOINT_QUOTES.format(id=movie_id)
         params: dict[str, Any] | None = (

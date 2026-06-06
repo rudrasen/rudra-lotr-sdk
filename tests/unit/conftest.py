@@ -14,6 +14,7 @@ import pathlib
 import pytest
 
 from lotr_sdk.http import HTTPClient
+from lotr_sdk.resources.books import BooksResource
 from lotr_sdk.resources.movies import MoviesResource
 from lotr_sdk.resources.quotes import QuotesResource
 
@@ -31,6 +32,21 @@ def load_fixture(name: str) -> dict:
 def http_client() -> HTTPClient:
     """HTTPClient wired with a dummy key and the real base URL."""
     return HTTPClient(api_key=DUMMY_KEY, base_url=BASE_URL)
+
+
+@pytest.fixture()
+def books_resource(http_client: HTTPClient) -> BooksResource:
+    return BooksResource(http_client)
+
+
+@pytest.fixture()
+def books_list_data() -> dict:
+    return load_fixture("books_list.json")
+
+
+@pytest.fixture()
+def book_single_data() -> dict:
+    return load_fixture("book_single.json")
 
 
 @pytest.fixture()

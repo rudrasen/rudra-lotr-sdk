@@ -15,7 +15,7 @@ import os
 from lotr_sdk.cache import CacheConfig, InMemoryCache
 from lotr_sdk.exceptions import AuthError
 from lotr_sdk.http import HTTPClient, RetryConfig
-from lotr_sdk.resources import MoviesResource, QuotesResource
+from lotr_sdk.resources import BooksResource, MoviesResource, QuotesResource
 
 __all__ = ["LotRClient"]
 
@@ -30,34 +30,39 @@ class LotRClient:
     The underlying ``requests.Session`` is connection-pooled and thread-safe
     for reads.
 
-    Args:
-        api_key:      Bearer token for The One API (sent as
-                      ``Authorization: Bearer <token>`` on every request).
-                      When ``None`` (default), the value of the
-                      ``LOTR_API_KEY`` environment variable is used. Leading
-                      and trailing whitespace is stripped automatically.
-                      Raises ``AuthError`` at construction time if neither
-                      source provides a non-empty value.
-        timeout:      Socket timeout in seconds. Accepts an ``int``, a
-                      ``float``, or a ``(connect_timeout, read_timeout)``
-                      tuple for independent control of each phase. Note:
-                      a single value applies to both phases, so worst-case
-                      wall time is ``2 × timeout``. Defaults to ``10``.
-        cache_config: Optional :class:`~lotr_sdk.cache.CacheConfig`. When
-                      provided, an :class:`~lotr_sdk.cache.InMemoryCache` is
-                      created and attached to the HTTP client. When ``None``
-                      (default), caching is disabled.
-        retry_config: Optional :class:`~lotr_sdk.http.RetryConfig`. When
-                      provided, failed requests are retried according to the
-                      policy. When ``None`` (default), a single attempt is made.
-        base_url:     API root URL. Defaults to the live One API endpoint.
-                      Override for local mocks, proxies, or staging servers.
-
-    Attributes:
-        movies: :class:`~lotr_sdk.resources.MoviesResource` — wraps ``/movie``
-                endpoints.
-        quotes: :class:`~lotr_sdk.resources.QuotesResource` — wraps ``/quote``
-                endpoints.
+    :param api_key: Bearer token for The One API (sent as
+        ``Authorization: Bearer <token>`` on every request).
+        When ``None`` (default), the value of the ``LOTR_API_KEY``
+        environment variable is used. Leading and trailing whitespace
+        is stripped automatically. Raises ``AuthError`` at construction
+        time if neither source provides a non-empty value.
+    :type api_key: str | None
+    :param timeout: Socket timeout in seconds. Accepts an ``int``, a
+        ``float``, or a ``(connect_timeout, read_timeout)`` tuple for
+        independent control of each phase. Note: a single value applies
+        to both phases, so worst-case wall time is ``2 × timeout``.
+        Defaults to ``10``.
+    :type timeout: int | float | tuple[float, float]
+    :param cache_config: Optional :class:`~lotr_sdk.cache.CacheConfig`. When
+        provided, an :class:`~lotr_sdk.cache.InMemoryCache` is created and
+        attached to the HTTP client. When ``None`` (default), caching is
+        disabled.
+    :type cache_config: CacheConfig | None
+    :param retry_config: Optional :class:`~lotr_sdk.http.RetryConfig`. When
+        provided, failed requests are retried according to the policy.
+        When ``None`` (default), a single attempt is made.
+    :type retry_config: RetryConfig | None
+    :param base_url: API root URL. Defaults to the live One API endpoint.
+        Override for local mocks, proxies, or staging servers.
+    :type base_url: str
+    :ivar movies: :class:`~lotr_sdk.resources.MoviesResource` — wraps
+        ``/movie`` endpoints.
+    :ivar quotes: :class:`~lotr_sdk.resources.QuotesResource` — wraps
+        ``/quote`` endpoints.
+    :ivar books: :class:`~lotr_sdk.resources.BooksResource` — wraps
+        ``/book`` endpoints.
+    :raises AuthError: Neither ``api_key`` nor ``LOTR_API_KEY`` env var is
+        set, or both are empty strings.
 
     Example::
 
@@ -77,10 +82,6 @@ class LotRClient:
 
         movies = client.movies.list()
         quote  = client.quotes.get("5cd96e05de30eff6ebcce7e9")
-
-    Raises:
-        AuthError: Neither ``api_key`` nor ``LOTR_API_KEY`` env var is set,
-                   or both are empty strings.
     """
 
     def __init__(
@@ -113,6 +114,7 @@ class LotRClient:
 
         self.movies: MoviesResource = MoviesResource(self._http)
         self.quotes: QuotesResource = QuotesResource(self._http)
+        self.books: BooksResource = BooksResource(self._http)
 
         # Store public-facing config for __repr__. The API key is deliberately
         # excluded — repr must be safe to log without leaking credentials.
@@ -137,6 +139,21 @@ class LotRClient:
         constructor. Any explicitly provided ``cache_config`` or
         ``retry_config`` overrides the defaults, so callers can tune a single
         value without rebuilding the full config object.
+
+        :param api_key: Bearer token. Falls back to ``LOTR_API_KEY`` env var.
+        :type api_key: str | None
+        :param timeout: Socket timeout in seconds. Defaults to ``10``.
+        :type timeout: int | float | tuple[float, float]
+        :param base_url: API root URL. Defaults to the live One API endpoint.
+        :type base_url: str
+        :param cache_config: Cache settings. When provided, overrides the
+            default ``CacheConfig(ttl=600, jitter=0.1)``.
+        :type cache_config: CacheConfig | None
+        :param retry_config: Retry settings. When provided, overrides the
+            default ``RetryConfig(max_attempts=3, backoff_factor=1.0)``.
+        :type retry_config: RetryConfig | None
+        :returns: A fully configured ``LotRClient`` with caching and retry enabled.
+        :rtype: LotRClient
 
         Example::
 

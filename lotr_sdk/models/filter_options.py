@@ -61,6 +61,54 @@ class FilterOperator(str, Enum):
 
 
 class FilterOptions(BaseModel):
+    """Query parameter builder for pagination and field filtering.
+
+    Pass an instance to any ``list()`` or ``quotes()`` resource method.
+    ``to_query_params()`` serialises the model into a dict ready for
+    ``requests`` — resources call this internally.
+
+    Sorting is intentionally not exposed: The One API returns HTTP 500 for
+    any ``?sort=`` parameter. If the upstream API fixes this, sorting can be
+    added as a non-breaking addition to this class.
+
+    :param limit: Maximum documents per page.
+    :type limit: int | None
+    :param page: 1-based page number.
+    :type page: int | None
+    :param offset: Number of documents to skip.
+    :type offset: int | None
+    :param filter_field: API field name to filter on (camelCase as returned
+        by the API, e.g. ``"runtimeInMinutes"``).
+    :type filter_field: str | None
+    :param filter_value: Value to compare against ``filter_field``. Required
+        for most operators; ignored by ``EXISTS`` and ``NOT_EXISTS``.
+    :type filter_value: str | None
+    :param filter_operator: Comparison operator. Defaults to ``EQ``.
+        ``LT``, ``GT``, ``GTE``, ``LTE`` require a numeric ``filter_value``
+        and raise ``ValueError`` at construction if the value is non-numeric.
+    :type filter_operator: FilterOperator
+
+    :Example:
+
+    .. code-block:: python
+
+        from lotr_sdk import LotRClient, FilterOptions, FilterOperator
+
+        client = LotRClient()
+
+        # Paginate results
+        page2 = client.movies.list(filters=FilterOptions(limit=5, page=2))
+
+        # Movies with runtime > 160 minutes
+        long_movies = client.movies.list(
+            filters=FilterOptions(
+                filter_field="runtimeInMinutes",
+                filter_value="160",
+                filter_operator=FilterOperator.GT,
+            )
+        )
+    """
+
     # Not frozen — mutable by design; callers build these incrementally.
     model_config = ConfigDict(populate_by_name=True)
 
@@ -107,6 +155,9 @@ class FilterOptions(BaseModel):
 
         Only non-None values are included. Filtering key format varies by
         operator — see module docstring for the mapping.
+
+        :returns: Query parameter dict with serialised, validated filter values.
+        :rtype: dict[str, str | int]
         """
         params: dict[str, str | int] = {}
 

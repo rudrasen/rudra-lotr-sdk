@@ -55,10 +55,10 @@ class NotFoundError(LotRError):
     This exception is never retried — the resource will not appear
     on a subsequent attempt with the same ID.
 
-    Attributes:
-        resource_id: The ID that was requested and not found.
-            Assumption: callers always have the ID they requested,
-            so this attribute is required (no default).
+    :ivar resource_id: The ID that was requested and not found.
+        Callers always have the ID they requested, so this attribute
+        is always present (no default).
+    :vartype resource_id: str
     """
 
     def __init__(self, message: str, resource_id: str) -> None:
@@ -72,12 +72,11 @@ class RateLimitError(LotRError):
     The SDK will attempt retries according to RetryConfig if one is
     configured, backing off for at least ``retry_after`` seconds.
 
-    Attributes:
-        retry_after: Seconds to wait before retrying, sourced from
-            the ``Retry-After`` response header.
-            Assumption: defaults to 0 when the header is absent;
-            callers should treat 0 as "wait an unspecified duration"
-            rather than "retry immediately".
+    :ivar retry_after: Seconds to wait before retrying, sourced from
+        the ``Retry-After`` response header. Defaults to ``0`` when the
+        header is absent; treat ``0`` as "wait an unspecified duration"
+        rather than "retry immediately".
+    :vartype retry_after: int
     """
 
     def __init__(self, message: str, retry_after: int = 0) -> None:
@@ -91,11 +90,10 @@ class APIError(LotRError):
     5xx indicates a server-side failure; unexpected 4xx indicates a
     request the SDK sent that the API rejected for an unmapped reason.
 
-    Attributes:
-        status_code: The HTTP status code returned by the API.
-            Stored here for callers that need to branch on specific
-            codes (e.g. distinguish 500 from 503 in retry logic).
-            Assumption: always an integer; never None.
+    :ivar status_code: The HTTP status code returned by the API.
+        Stored for callers that need to branch on specific codes
+        (e.g. distinguish 500 from 503 in retry logic). Always an integer.
+    :vartype status_code: int
     """
 
     def __init__(self, message: str, status_code: int) -> None:

@@ -32,18 +32,31 @@ class QuotesResource:
     def list(self, filters: FilterOptions | None = None) -> ListResponse[Quote]:
         """Return all quotes, with optional pagination / filtering.
 
-        Args:
-            filters: Optional FilterOptions controlling pagination, sort, and
-                     field filters. Pass ``None`` (default) for no constraints.
+        :param filters: Pagination and field filter settings.
+            Pass ``None`` (default) for no constraints.
+        :type filters: FilterOptions | None
+        :returns: Paginated envelope containing ``Quote`` objects alongside
+            ``total``, ``page``, ``pages``, ``limit``, and ``offset`` metadata.
+        :rtype: ListResponse[Quote]
+        :raises AuthError: API key is missing or invalid.
+        :raises RateLimitError: Too many requests; check ``retry_after``.
+        :raises APIError: Network failure, server error, or malformed JSON.
+        :raises ValidationError: Response shape did not match the ``Quote`` schema.
 
-        Returns:
-            ListResponse[Quote] — paginated envelope with docs, total, pages, etc.
+        :Example:
 
-        Raises:
-            AuthError:        API key is missing or invalid.
-            RateLimitError:   Too many requests; check retry_after.
-            APIError:         Network failure, server error, or malformed JSON.
-            ValidationError:  Response shape did not match Quote schema.
+        .. code-block:: python
+
+            from lotr_sdk import LotRClient, FilterOptions
+
+            client = LotRClient()
+
+            # All quotes
+            quotes = client.quotes.list()
+            print(f"{quotes.total} quotes total")
+
+            # Paginate
+            page1 = client.quotes.list(filters=FilterOptions(limit=10, page=1))
         """
         params: dict[str, Any] | None = (
             filters.to_query_params() or None if filters is not None else None
@@ -54,19 +67,26 @@ class QuotesResource:
     def get(self, quote_id: str) -> Quote:
         """Fetch a single quote by its API ID.
 
-        Args:
-            quote_id: The One API document ID, e.g. ``"5cd96e05de30eff6ebcce7e9"``.
+        :param quote_id: The One API document ID,
+            e.g. ``"5cd96e05de30eff6ebcce7e9"``.
+        :type quote_id: str
+        :returns: Frozen Pydantic model for the matched document.
+        :rtype: Quote
+        :raises NotFoundError: ``quote_id`` does not exist in the API.
+        :raises AuthError: API key is missing or invalid.
+        :raises RateLimitError: Too many requests; check ``retry_after``.
+        :raises APIError: Network failure, server error, or malformed JSON.
+        :raises ValidationError: Response shape did not match the ``Quote`` schema.
 
-        Returns:
-            Quote — frozen Pydantic model for the matched document.
+        :Example:
 
-        Raises:
-            NotFoundError:    quote_id does not exist in the API.
-            AuthError:        API key is missing or invalid.
-            RateLimitError:   Too many requests; check retry_after.
-            APIError:         Network failure, server error, or malformed JSON.
-            ValidationError:  Response shape did not match Quote schema.
+        .. code-block:: python
 
+            from lotr_sdk import LotRClient
+
+            client = LotRClient()
+            quote = client.quotes.get("5cd96e05de30eff6ebcce7e9")
+            print(quote.dialog)
         """
         endpoint = _ENDPOINT_GET.format(id=quote_id)
         data = self._http._request("GET", endpoint)

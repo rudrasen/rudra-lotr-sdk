@@ -89,19 +89,22 @@ class CacheConfig:
     (``config.resource_ttl["movie"] = 999`` would succeed). ``MappingProxyType`` closes
     that gap. A ``__post_init__`` coerces any caller-supplied ``dict`` automatically.
 
-    Args:
-        ttl:          Base time-to-live in seconds. Default 600 matches the API's
-                      10-minute rate-limit window so cached entries never expire
-                      within a single quota window.
-        jitter:       Fraction of ``ttl`` added as positive random noise.
-                      ``actual_ttl = ttl + uniform(0, ttl * jitter)``.
-                      Prevents a burst of simultaneous expirations.
-        maxsize:      Maximum number of entries before LRU eviction begins.
-        resource_ttl: Per-resource TTL overrides keyed by API resource name
-                      (e.g. ``{"movie": 1200, "quote": 300}``). A plain ``dict``
-                      is accepted and automatically coerced to a read-only
-                      ``MappingProxyType`` so the field stays immutable even
-                      though the dataclass is frozen.
+    :param ttl: Base time-to-live in seconds. Default 600 matches the API's
+        10-minute rate-limit window so cached entries never expire
+        within a single quota window.
+    :type ttl: int
+    :param jitter: Fraction of ``ttl`` added as positive random noise.
+        ``actual_ttl = ttl + uniform(0, ttl * jitter)``.
+        Prevents a burst of simultaneous expirations.
+    :type jitter: float
+    :param maxsize: Maximum number of entries before LRU eviction begins.
+    :type maxsize: int
+    :param resource_ttl: Per-resource TTL overrides keyed by API resource name
+        (e.g. ``{"movie": 1200, "quote": 300}``). A plain ``dict``
+        is accepted and automatically coerced to a read-only
+        ``MappingProxyType`` so the field stays immutable even
+        though the dataclass is frozen.
+    :type resource_ttl: Mapping[str, int]
     """
 
     ttl: int = 600
@@ -180,12 +183,14 @@ class InMemoryCache:
     reached, the leftmost entry (least-recently-used) is popped before inserting
     the new one.
 
-    Args:
-        config:     Cache configuration.
-        time_fn:    Callable returning current time as a float (seconds since epoch).
-                    Defaults to ``time.time``; inject a fixed value in tests.
-        jitter_fn:  Callable with the same signature as ``random.uniform``.
-                    Inject ``lambda lo, hi: 0`` in tests to disable jitter.
+    :param config: Cache configuration controlling TTL, jitter, and eviction size.
+    :type config: CacheConfig
+    :param time_fn: Callable returning current time as a float (seconds since epoch).
+        Defaults to ``time.time``; inject a fixed value in tests.
+    :type time_fn: Callable[[], float] | None
+    :param jitter_fn: Callable with the same signature as ``random.uniform``.
+        Inject ``lambda lo, hi: 0`` in tests to disable jitter.
+    :type jitter_fn: Callable[[float, float], float] | None
     """
 
     def __init__(
