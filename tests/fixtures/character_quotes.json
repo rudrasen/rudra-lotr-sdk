@@ -1,0 +1,30 @@
+{
+    "docs": [
+        {
+            "_id": "5cd96e05de30eff6ebcce80c",
+            "dialog": "This day does not belong to one man, but to all. Let us together rebuild this world, that we may share in the days of peace.",
+            "movie": "5cd95395de30eff6ebccde5d",
+            "character": "5cd99d4bde30eff6ebccfbe6",
+            "id": "5cd96e05de30eff6ebcce80c"
+        },
+        {
+            "_id": "5cd96e05de30eff6ebcce80d",
+            "dialog": "Et E'rello Endorenna ut'lien. Sinome maruvan ar Hildinyar tenn' Ambar-metta!",
+            "movie": "5cd95395de30eff6ebccde5d",
+            "character": "5cd99d4bde30eff6ebccfbe6",
+            "id": "5cd96e05de30eff6ebcce80d"
+        },
+        {
+            "_id": "5cd96e05de30eff6ebcce80e",
+            "dialog": "Hannon le.",
+            "movie": "5cd95395de30eff6ebccde5d",
+            "character": "5cd99d4bde30eff6ebccfbe6",
+            "id": "5cd96e05de30eff6ebcce80e"
+        }
+    ],
+    "total": 213,
+    "limit": 3,
+    "offset": 0,
+    "page": 1,
+    "pages": 71
+}
