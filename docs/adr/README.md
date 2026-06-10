@@ -8,3 +8,4 @@ way it is. See [template.md](template.md) for the blank format.
 
 | ADR | Title | Status | Date |
 |-----|-------|--------|------|
+| [0001](0001-async-client-architecture.md) | Async client architecture | accepted | 2026-06-10 |
