@@ -23,6 +23,7 @@ import pathlib
 import pytest
 import responses as resp
 
+import lotr_sdk._http_core as http_core
 import lotr_sdk.http as http_module
 from lotr_sdk.cache import CacheConfig, CacheProtocol, InMemoryCache
 from lotr_sdk.exceptions import APIError, RateLimitError
@@ -425,7 +426,7 @@ class TestHTTPClientRetry:
     ) -> None:
         sleep_calls: list[float] = []
         monkeypatch.setattr(http_module.time, "sleep", lambda s: sleep_calls.append(s))
-        monkeypatch.setattr(http_module.random, "uniform", lambda lo, hi: 1.0)
+        monkeypatch.setattr(http_core.random, "uniform", lambda lo, hi: 1.0)
         data = _load_fixture("movies_list.json")
         resp.add(resp.GET, MOVIES_URL, status=429)  # no Retry-After header
         resp.add(resp.GET, MOVIES_URL, json=data)
@@ -441,7 +442,7 @@ class TestHTTPClientRetry:
     ) -> None:
         sleep_calls: list[float] = []
         monkeypatch.setattr(http_module.time, "sleep", lambda s: sleep_calls.append(s))
-        monkeypatch.setattr(http_module.random, "uniform", lambda lo, hi: 1.0)
+        monkeypatch.setattr(http_core.random, "uniform", lambda lo, hi: 1.0)
         for _ in range(3):
             resp.add(resp.GET, MOVIES_URL, status=500)
 
@@ -473,7 +474,7 @@ class TestHTTPClientRetry:
     ) -> None:
         sleep_calls: list[float] = []
         monkeypatch.setattr(http_module.time, "sleep", lambda s: sleep_calls.append(s))
-        monkeypatch.setattr(http_module.random, "uniform", lambda lo, hi: 1.0)
+        monkeypatch.setattr(http_core.random, "uniform", lambda lo, hi: 1.0)
         data = _load_fixture("movies_list.json")
         # backoff_factor=100 → base=100s, far above max_wait=5 → must be capped.
         resp.add(resp.GET, MOVIES_URL, status=500)

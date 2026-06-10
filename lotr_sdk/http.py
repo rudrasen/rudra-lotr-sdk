@@ -1,7 +1,8 @@
 """
 HTTPClient — single authenticated session for The One API.
 
-All HTTP status → SDK exception mapping lives in this module exclusively.
+HTTP status → SDK exception mapping and retry decisions live in
+``lotr_sdk._http_core`` and are shared with the async client.
 All pydantic.ValidationError → lotr_sdk.ValidationError mapping lives in
 parse_response() exclusively.
 
@@ -17,7 +18,6 @@ Request flow (when cache and retry are configured):
 
 from __future__ import annotations
 
-import random
 import threading
 import time
 import weakref
@@ -28,11 +28,16 @@ import pydantic
 import requests
 import requests.exceptions
 
+from lotr_sdk._http_core import (
+    RAISE,
+    effective_ttl,
+    make_cache_key,
+    next_retry_sleep,
+    raise_for_status,
+)
 from lotr_sdk.cache import CacheConfig, CacheProtocol
 from lotr_sdk.exceptions import (
     APIError,
-    AuthError,
-    NotFoundError,
     RateLimitError,
     ValidationError,
 )
@@ -40,13 +45,6 @@ from lotr_sdk.exceptions import (
 __all__ = ["HTTPClient", "RetryConfig", "parse_response"]
 
 _T = TypeVar("_T")
-
-# Named constants so status codes never appear as bare integers.
-_HTTP_UNAUTHORIZED = 401
-_HTTP_NOT_FOUND = 404
-_HTTP_TOO_MANY_REQUESTS = 429
-_HTTP_SERVER_ERROR_MIN = 500
-_HTTP_SERVER_ERROR_MAX = 599
 
 
 @dataclass
@@ -81,19 +79,6 @@ class RetryConfig:
     backoff_factor: float = 1.0
     retry_on: list[int] = field(default_factory=lambda: [429, 500, 502, 503])
     max_wait: float = 60.0
-
-
-def _make_cache_key(endpoint: str, params: dict[str, Any] | None) -> str:
-    """Build a deterministic cache key for a GET request.
-
-    ``sorted()`` on the params dict guarantees the same key regardless of
-    insertion order — necessary because ``FilterOptions.to_query_params()``
-    returns a plain dict whose ordering is an implementation detail.
-    """
-    if params:
-        pairs = "&".join(f"{k}={v}" for k, v in sorted(params.items()))
-        return f"GET:{endpoint}?{pairs}"
-    return f"GET:{endpoint}"
 
 
 class HTTPClient:
@@ -175,7 +160,7 @@ class HTTPClient:
         if self._cache is None or method.upper() != "GET":
             return self._execute_with_retry(method, endpoint, params)
 
-        key = _make_cache_key(endpoint, params)
+        key = make_cache_key(endpoint, params)
 
         # Fast path.
         cached = self._cache.get(key)
@@ -201,7 +186,9 @@ class HTTPClient:
                     )
                 raise
 
-            self._cache.set(key, result, ttl=self._effective_ttl(endpoint))
+            self._cache.set(
+                key, result, ttl=effective_ttl(self._cache_config, endpoint)
+            )
             return result
 
     # ------------------------------------------------------------------
@@ -229,26 +216,11 @@ class HTTPClient:
         for attempt in range(1, cfg.max_attempts + 1):
             try:
                 return self._raw_request(method, endpoint, params)
-            except RateLimitError as exc:
-                if _HTTP_TOO_MANY_REQUESTS not in cfg.retry_on:
+            except (RateLimitError, APIError) as exc:
+                sleep_for = next_retry_sleep(exc, attempt, cfg)
+                if sleep_for is RAISE:
                     raise
-                if attempt == cfg.max_attempts:
-                    raise
-                # Respect Retry-After when present; fall back to jittered backoff.
-                # Cap both paths at max_wait so a large server header cannot block
-                # the calling thread indefinitely.
-                if exc.retry_after > 0:
-                    raw_wait = float(exc.retry_after)
-                else:
-                    raw_wait = self._jittered_backoff(attempt, cfg.backoff_factor)
-                time.sleep(min(raw_wait, cfg.max_wait))
-                last_exc = exc
-            except APIError as exc:
-                if exc.status_code not in cfg.retry_on:
-                    raise
-                if attempt == cfg.max_attempts:
-                    raise
-                time.sleep(min(self._jittered_backoff(attempt, cfg.backoff_factor), cfg.max_wait))
+                time.sleep(sleep_for)  # type: ignore[arg-type]
                 last_exc = exc
 
         # Unreachable: the last iteration always raises.  Satisfies type checker.
@@ -291,7 +263,7 @@ class HTTPClient:
                 f"Network error contacting {url!r}: {exc}", status_code=0
             ) from exc
 
-        self._raise_for_status(response, endpoint)
+        raise_for_status(response.status_code, response.headers, endpoint)
 
         try:
             return response.json()  # type: ignore[no-any-return]
@@ -304,56 +276,6 @@ class HTTPClient:
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
-
-    def _raise_for_status(
-        self, response: requests.Response, endpoint: str
-    ) -> None:
-        """Map HTTP error status codes to SDK exceptions.
-
-        The only place in the SDK where HTTP status codes are inspected.
-        2xx responses return without raising; everything else raises.
-        """
-        status = response.status_code
-
-        if 200 <= status < 300:
-            return
-
-        if status == _HTTP_UNAUTHORIZED:
-            raise AuthError(
-                f"Authentication failed (HTTP {status}): "
-                "check that LOTR_API_KEY is set and valid"
-            )
-
-        if status == _HTTP_NOT_FOUND:
-            parts = endpoint.strip("/").split("/")
-            resource_id = parts[1] if len(parts) > 1 else parts[0]
-            raise NotFoundError(
-                f"Resource not found: {endpoint!r} (HTTP {status})",
-                resource_id=resource_id,
-            )
-
-        if status == _HTTP_TOO_MANY_REQUESTS:
-            retry_after_raw = response.headers.get("Retry-After", "0")
-            try:
-                retry_after = int(retry_after_raw)
-            except ValueError:
-                retry_after = 0
-            raise RateLimitError(
-                f"Rate limit exceeded (HTTP {status}). "
-                f"Retry after {retry_after}s.",
-                retry_after=retry_after,
-            )
-
-        if _HTTP_SERVER_ERROR_MIN <= status <= _HTTP_SERVER_ERROR_MAX:
-            raise APIError(
-                f"Server error (HTTP {status}): {endpoint!r}",
-                status_code=status,
-            )
-
-        raise APIError(
-            f"Unexpected client error (HTTP {status}): {endpoint!r}",
-            status_code=status,
-        )
 
     def _get_key_lock(self, key: str) -> threading.Lock:
         """Return (or create) the per-key lock for dog-pile prevention.
@@ -369,30 +291,6 @@ class HTTPClient:
                 lock = threading.Lock()
                 self._key_locks[key] = lock
             return lock
-
-    def _effective_ttl(self, endpoint: str) -> int:
-        """Resolve the TTL for a given endpoint.
-
-        Strips the leading slash and takes the first path segment as the
-        resource name (``/movie/123/quote`` → ``"movie"``). Looks it up in
-        ``cache_config.resource_ttl``; falls back to ``cache_config.ttl``.
-        Returns 300 when no cache config is present.
-        """
-        if self._cache_config is None:
-            return 300
-        resource = endpoint.strip("/").split("/")[0]
-        return self._cache_config.resource_ttl.get(resource, self._cache_config.ttl)
-
-    @staticmethod
-    def _jittered_backoff(attempt: int, factor: float) -> float:
-        """Exponential backoff with ±50% jitter.
-
-        Multiplies the base sleep by ``uniform(0.5, 1.5)`` so concurrent
-        callers that failed at the same time do not retry in lock-step.
-        The minimum sleep is always 50% of the base value.
-        """
-        base = factor * (2 ** (attempt - 1))
-        return base * random.uniform(0.5, 1.5)
 
     def close(self) -> None:
         """Release the underlying connection pool."""
