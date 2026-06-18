@@ -1,0 +1,22 @@
+{
+    "docs": [
+        {
+            "_id": "5cd99d4bde30eff6ebccfbbe",
+            "name": "Adanel",
+            "wikiUrl": "http://lotr.wikia.com//wiki/Adanel",
+            "race": "Human",
+            "birth": null,
+            "gender": "Female",
+            "death": null,
+            "hair": null,
+            "height": null,
+            "realm": null,
+            "spouse": "Belemir"
+        }
+    ],
+    "total": 1,
+    "limit": 1000,
+    "offset": 0,
+    "page": 1,
+    "pages": 1
+}

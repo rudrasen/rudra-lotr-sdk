@@ -15,7 +15,7 @@ import os
 from lotr_sdk.cache import CacheConfig, InMemoryCache
 from lotr_sdk.exceptions import AuthError
 from lotr_sdk.http import HTTPClient, RetryConfig
-from lotr_sdk.resources import MoviesResource, QuotesResource
+from lotr_sdk.resources import CharactersResource, MoviesResource, QuotesResource
 
 __all__ = ["LotRClient"]
 
@@ -58,6 +58,8 @@ class LotRClient:
                 endpoints.
         quotes: :class:`~lotr_sdk.resources.QuotesResource` — wraps ``/quote``
                 endpoints.
+        characters: :class:`~lotr_sdk.resources.CharactersResource` — wraps
+                ``/character`` endpoints.
 
     Example::
 
@@ -77,6 +79,7 @@ class LotRClient:
 
         movies = client.movies.list()
         quote  = client.quotes.get("5cd96e05de30eff6ebcce7e9")
+        character = client.characters.get("5cd99d4bde30eff6ebccfbe6")
 
     Raises:
         AuthError: Neither ``api_key`` nor ``LOTR_API_KEY`` env var is set,
@@ -113,6 +116,7 @@ class LotRClient:
 
         self.movies: MoviesResource = MoviesResource(self._http)
         self.quotes: QuotesResource = QuotesResource(self._http)
+        self.characters: CharactersResource = CharactersResource(self._http)
 
         # Store public-facing config for __repr__. The API key is deliberately
         # excluded — repr must be safe to log without leaking credentials.

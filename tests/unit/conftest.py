@@ -14,6 +14,7 @@ import pathlib
 import pytest
 
 from lotr_sdk.http import HTTPClient
+from lotr_sdk.resources.characters import CharactersResource
 from lotr_sdk.resources.movies import MoviesResource
 from lotr_sdk.resources.quotes import QuotesResource
 
@@ -44,6 +45,11 @@ def quotes_resource(http_client: HTTPClient) -> QuotesResource:
 
 
 @pytest.fixture()
+def characters_resource(http_client: HTTPClient) -> CharactersResource:
+    return CharactersResource(http_client)
+
+
+@pytest.fixture()
 def movies_list_data() -> dict:
     return load_fixture("movies_list.json")
 
@@ -66,3 +72,28 @@ def quotes_list_data() -> dict:
 @pytest.fixture()
 def quote_single_data() -> dict:
     return load_fixture("quote_single.json")
+
+
+@pytest.fixture()
+def characters_list_data() -> dict:
+    return load_fixture("character_list.json")
+
+
+@pytest.fixture()
+def character_single_data() -> dict:
+    return load_fixture("character_get.json")
+
+
+@pytest.fixture()
+def character_sparse_data() -> dict:
+    return load_fixture("character_get_sparse.json")
+
+
+@pytest.fixture()
+def character_quotes_data() -> dict:
+    return load_fixture("character_quotes.json")
+
+
+@pytest.fixture()
+def character_quotes_empty_data() -> dict:
+    return load_fixture("character_quotes_empty.json")

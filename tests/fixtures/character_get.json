@@ -1,0 +1,22 @@
+{
+    "docs": [
+        {
+            "_id": "5cd99d4bde30eff6ebccfbe6",
+            "name": "Aragorn II Elessar",
+            "wikiUrl": "http://lotr.wikia.com//wiki/Aragorn_II_Elessar",
+            "race": "Human",
+            "birth": "March 1 ,2931",
+            "gender": "Male",
+            "death": "FO 120",
+            "hair": "Dark",
+            "height": "198cm (6'6\")",
+            "realm": "Reunited Kingdom,Arnor,Gondor",
+            "spouse": "Arwen"
+        }
+    ],
+    "total": 1,
+    "limit": 1000,
+    "offset": 0,
+    "page": 1,
+    "pages": 1
+}
